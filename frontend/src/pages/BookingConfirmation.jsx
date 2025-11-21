@@ -1,3 +1,4 @@
+
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { useState } from "react";
 
@@ -6,7 +7,7 @@ export default function BookingConfirmation() {
   const [showQR, setShowQR] = useState(false);
 
   const location = useLocation();
-  const { busId, seats, totalPrice, pricePerSeat } =
+  const { busId, seats, totalPrice, pricePerSeat, bookingId } =
     location.state || { seats: [], totalPrice: 0, pricePerSeat: 0 };
 
   const handleGooglePay = () => {
@@ -14,7 +15,7 @@ export default function BookingConfirmation() {
 
     setTimeout(() => {
       navigate("/payment-success", {
-        state: { busId, seats, totalPrice, pricePerSeat },
+        state: { busId, seats, totalPrice, pricePerSeat, bookingId },
       });
     }, 10000);
   };
@@ -62,6 +63,7 @@ export default function BookingConfirmation() {
           Booking Confirmed!
         </h2>
 
+        <p><strong>Booking ID:</strong> {bookingId}</p>
         <p><strong>Bus ID:</strong> {busId}</p>
         <p>Seats: <strong>{seats.join(", ")}</strong></p>
         <p>Price Per Seat: <strong>₹{pricePerSeat}</strong></p>
@@ -77,7 +79,6 @@ export default function BookingConfirmation() {
           Total: ₹{totalPrice}
         </p>
 
-        {/* Pay Button */}
         <button
           onClick={handleGooglePay}
           style={{
@@ -96,7 +97,6 @@ export default function BookingConfirmation() {
           Pay with Google Pay
         </button>
 
-        {/* Home Button */}
         <Link to="/" style={{ display: "block", marginTop: "1.2rem" }}>
           <button
             style={{
@@ -114,7 +114,6 @@ export default function BookingConfirmation() {
           </button>
         </Link>
 
-        {/* QR Code Popup */}
         {showQR && (
           <div
             style={{

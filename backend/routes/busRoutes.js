@@ -1,108 +1,91 @@
+
+// backend/routes/busRoutes.js
 const express = require("express");
-const Bus = require("../models/Bus");
+const connection = require("../db");
 
 const router = express.Router();
 
-// ======================
 // GET all buses
-// ======================
 router.get("/", async (req, res) => {
   try {
-    const buses = await Bus.find();
-    res.json(buses);
+    const [rows] = await connection.query("SELECT * FROM buses");
+    res.json(rows);
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// ======================
 // SEARCH buses
-// ======================
 router.post("/search", async (req, res) => {
   const { from, to } = req.body;
-
-  if (!from || !to) {
-    return res.status(400).json({ message: "Please provide both from and to" });
-  }
+  if (!from || !to) return res.status(400).json({ message: "Please provide both from and to" });
 
   try {
-    const buses = await Bus.find({
-      from: { $regex: new RegExp(from, "i") },
-      to: { $regex: new RegExp(to, "i") }
-    });
-
-    res.json(buses);
+    const [rows] = await connection.query(
+      "SELECT * FROM buses WHERE from_city LIKE ? AND to_city LIKE ?",
+      [`%${from}%`, `%${to}%`]
+    );
+    res.json(rows);
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// ======================
-// GET single bus by ID
-// (needed for price + details)
-// ======================
+// GET bus by ID
 router.get("/:id", async (req, res) => {
   try {
-    const bus = await Bus.findById(req.params.id);
-
-    if (!bus) {
-      return res.status(404).json({ message: "Bus not found" });
-    }
-
-    res.json(bus);
+    const [rows] = await connection.query("SELECT * FROM buses WHERE id = ?", [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ message: "Bus not found" });
+    res.json(rows[0]);
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// ======================
 // GET booked seats for a bus
-// ======================
 router.get("/:id/seats", async (req, res) => {
   try {
-    const bus = await Bus.findById(req.params.id);
-
-    if (!bus) return res.status(404).json({ message: "Bus not found" });
-
-    res.json({ seats: bus.bookedSeats || [] });
+    const [rows] = await connection.query("SELECT bookedSeats FROM buses WHERE id = ?", [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ message: "Bus not found" });
+    const seats = rows[0].bookedSeats ? JSON.parse(rows[0].bookedSeats) : [];
+    res.json({ seats });
   } catch (err) {
+    console.error(err);
     res.status(500).json({ message: "Server error" });
   }
 });
 
-// ======================
 // BOOK seats
-// ======================
 router.post("/:id/book", async (req, res) => {
   const { seats } = req.body;
+  const busId = req.params.id;
 
-  if (!seats || seats.length === 0) {
-    return res.status(400).json({ message: "No seats selected" });
-  }
+  if (!seats || seats.length === 0) return res.status(400).json({ message: "No seats selected" });
 
   try {
-    const bus = await Bus.findById(req.params.id);
+    // Get current booked seats and price
+    const [rows] = await connection.query("SELECT bookedSeats, price FROM buses WHERE id = ?", [busId]);
+    if (rows.length === 0) return res.status(404).json({ message: "Bus not found" });
 
-    if (!bus) return res.status(404).json({ message: "Bus not found" });
+    const bookedSeats = rows[0].bookedSeats ? JSON.parse(rows[0].bookedSeats) : [];
+    const pricePerSeat = rows[0].price;
 
-    if (!bus.bookedSeats) bus.bookedSeats = [];
+    // Check conflicts
+    const alreadyBooked = seats.some(s => bookedSeats.includes(s));
+    if (alreadyBooked) return res.status(400).json({ message: "Some seats already booked!" });
 
-    // Check if seats already booked
-    const alreadyBooked = seats.some(s => bus.bookedSeats.includes(s));
+    // Update booked seats
+    const newBookedSeats = [...bookedSeats, ...seats];
+    await connection.query("UPDATE buses SET bookedSeats = ? WHERE id = ?", [JSON.stringify(newBookedSeats), busId]);
 
-    if (alreadyBooked) {
-      return res.status(400).json({ message: "Some seats already booked!" });
-    }
+    // Insert into bookings table
+    const totalPrice = seats.length * pricePerSeat;
+    await connection.query("INSERT INTO bookings (bus_id, seats, total_price) VALUES (?, ?, ?)", [busId, JSON.stringify(seats), totalPrice]);
 
-    // Add new seats
-    bus.bookedSeats.push(...seats);
-    await bus.save();
-
-    res.json({
-      message: "Seats booked successfully",
-      bookedSeats: bus.bookedSeats
-    });
-
+    res.json({ message: "Seats booked successfully", bookedSeats: newBookedSeats });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: "Server error" });

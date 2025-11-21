@@ -1,3 +1,5 @@
+
+// src/pages/SearchBuses.jsx
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -34,8 +36,16 @@ export default function SearchBuses() {
       }
 
       const data = await res.json();
-      setBuses(data || []);
-      if (data.length === 0) alert("No buses found for this route.");
+
+      // MySQL: convert bookedSeats string to array & parse date
+      const busesWithSeats = data.map(bus => ({
+        ...bus,
+        bookedSeats: bus.bookedSeats ? JSON.parse(bus.bookedSeats) : [],
+        date: bus.date ? new Date(bus.date) : null
+      }));
+
+      setBuses(busesWithSeats);
+      if (busesWithSeats.length === 0) alert("No buses found for this route.");
     } catch (err) {
       console.error("Fetch error:", err);
       alert("Server error. Please try again later.");
@@ -87,7 +97,7 @@ export default function SearchBuses() {
         <div style={{ marginBottom: "2rem" }}>
           {buses.map((bus) => (
             <div
-              key={bus._id}
+              key={bus.id || bus._id} // supports MySQL ID
               style={{
                 backgroundColor: "white",
                 padding: "1rem",
@@ -98,10 +108,10 @@ export default function SearchBuses() {
             >
               <h3 style={{ fontWeight: "bold", fontSize: "1.2rem" }}>{bus.name}</h3>
               <p>
-                {bus.from} → {bus.to}
+                {bus.from_city || bus.from} → {bus.to_city || bus.to}
               </p>
               <p>Price: ₹{bus.price}</p>
-              <Link to={`/seats/${bus._id}`}>
+              <Link to={`/seats/${bus.id || bus._id}`}>
                 <button
                   style={{
                     marginTop: "0.5rem",
@@ -141,7 +151,6 @@ export default function SearchBuses() {
               {bus.from} → {bus.to}
             </p>
             <p>Price: ₹{bus.price}</p>
-            {/* Removed button to prevent errors */}
           </div>
         ))}
       </div>

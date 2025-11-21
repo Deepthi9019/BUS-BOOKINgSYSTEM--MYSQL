@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -65,7 +66,8 @@ export default function SeatSelection() {
             busId,
             seats: selectedSeats,
             totalPrice: totalAmount,
-            pricePerSeat: busPrice
+            pricePerSeat: busPrice,
+            bookingId: data.bookingId  // <-- MySQL booking ID
           }
         });
       } else {

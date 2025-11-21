@@ -1,16 +1,15 @@
-const mongoose = require("mongoose");
 
-const connectDB = async () => {
-  try {
-    await mongoose.connect("mongodb://127.0.0.1:27017/busBooking", {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    });
-    console.log("MongoDB connected successfully (local)");
-  } catch (error) {
-    console.error("MongoDB connection failed:", error.message);
-    process.exit(1);
-  }
-};
+// backend/db.js
+const mysql = require("mysql2/promise");
 
-module.exports = connectDB;
+const connection = mysql.createPool({
+  host: "localhost",
+  user: "root",
+  password: "ammi2005",  // replace with your MySQL root password
+  database: "bus_booking",
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+module.exports = connection;
